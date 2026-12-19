@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="463" viewBox="0 0 740 463"
+     role="img" aria-labelledby="pilot-title pilot-desc" xml:lang="en">
+  <title id="pilot-title">Brain tumor MRI classifier: matched 160 vs. 224 pixel pilot</title>
+  <desc id="pilot-desc">On the same reused holdout of 1,579 images, accuracy was 89.68% at 160 pixels and 92.34% at 224 pixels. Macro F1 was 0.8954 and 0.9226, respectively. The 224-pixel model got 42 more images right. The CPU training stage took approximately 5 minutes 12 seconds and 9 minutes 58 seconds, respectively. Three epochs, one seed. Not clinically validated.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; fill: #11283a; }
+    .canvas { fill: #f4f8fa; stroke: #b8cbd3; }
+    .table { fill: #fff; }
+    .highlight { fill: #e6f3f0; }
+    .summary { fill: #d7eee7; }
+    .rule { stroke: #c3d4d8; }
+    .muted { fill: #40596a; }
+    .accent { fill: #075c58; }
+    .icon { stroke: #247970; fill: none; }
+    .meta { font-size: 15px; }
+    .label { font-size: 17px; font-weight: 600; }
+    .value { font-size: 23px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #eef7fb; }
+      .canvas { fill: #0e1b25; stroke: #4a6574; }
+      .table { fill: #182b38; }
+      .highlight { fill: #143632; }
+      .summary { fill: #1b403b; }
+      .rule { stroke: #45636d; }
+      .muted { fill: #bfd2dc; }
+      .accent { fill: #a0e3d3; }
+      .icon { stroke: #83c6b8; }
+    }
+  </style>
+
+  <rect class="canvas" x="0.5" y="0.5" width="739" height="462" rx="23"/>
+  <text class="accent" x="32" y="42" font-size="15" font-weight="700" letter-spacing="1.3">MATCHED RESOLUTION PILOT</text>
+  <text x="32" y="80" font-size="32" font-weight="750">160 px vs. 224 px</text>
+  <text class="muted" x="32" y="109" font-size="18">Higher input resolution, same evaluation images</text>
+
+  <rect class="table" x="32" y="132" width="676" height="217" rx="16"/>
+  <rect class="highlight" x="510" y="132" width="198" height="217" rx="16"/>
+  <path class="rule" d="M50 187.5H690 M50 241.5H690 M50 295.5H690"/>
+  <text class="muted label" x="52" y="167">Metric</text>
+  <g aria-hidden="true" class="icon" stroke-width="1.6">
+    <rect x="365" y="151" width="15" height="15" rx="2"/>
+    <rect x="550" y="148" width="21" height="21" rx="2"/>
+  </g>
+  <text class="label" x="388" y="166">160 px</text>
+  <text class="label accent" x="581" y="166">224 px</text>
+
+  <text class="label" x="52" y="222">Held-out accuracy</text>
+  <text class="value" x="416" y="223" text-anchor="middle">89.68%</text>
+  <text class="value accent" x="609" y="223" text-anchor="middle">92.34%</text>
+
+  <text class="label" x="52" y="276">Macro F1</text>
+  <text class="value" x="416" y="277" text-anchor="middle">0.8954</text>
+  <text class="value accent" x="609" y="277" text-anchor="middle">0.9226</text>
+
+  <text class="label" x="52" y="330">CPU training time</text>
+  <text class="value" x="416" y="331" text-anchor="middle">≈ 5:12</text>
+  <text class="value accent" x="609" y="331" text-anchor="middle">≈ 9:58</text>
+
+  <rect class="summary" x="32" y="366" width="676" height="52" rx="14"/>
+  <text class="accent" x="50" y="399" font-size="22" font-weight="700">42 more correct</text>
+  <text x="234" y="398" font-size="17">on the same 1,579 images at 224 px</text>
+
+  <text class="muted meta" x="32" y="443">3 epochs · One seed · Reused holdout · Not clinically validated</text>
+</svg>
