@@ -182,13 +182,26 @@ uses `torch.load(..., weights_only=True, map_location="cpu")` with strict parame
 validation; it does not fall back to unrestricted pickle. This reduces code-execution exposure,
 not the risk of malformed/resource-exhausting files or incorrect model behavior.
 
-## Results (to be populated after training)
+## Kaggle benchmark results
 
-| Backbone | Seeds | Audited test n | Accuracy | Macro F1 | Weighted F1 | Macro ROC-AUC (OvR) | Macro AP (OvR) |
-|---|---|---|---|---|---|---|---|
-| EfficientNet-B0 | Not run | — | — | — | — | — | — |
-| ResNet-50 | Not run | — | — | — | — | — | — |
-| ConvNeXt-Tiny | Not run | — | — | — | — | — | — |
+Two EfficientNet-B0 runs used ImageNet initialization, CPU training, class-weighted loss, batch size 48 and seed 42. The downloaded Kaggle archive contained 7,200 JPGs, distinct from the 7,023 count in the linked version description. The audit excluded 322 images and retained 4,504 training, 795 validation and 1,579 held-out test images. Both runs used identical splits.
+
+| Run | Image size | Epoch budget | Best validation macro F1 | Test accuracy | Test macro F1 |
+|---|---:|---:|---:|---:|---:|
+| Baseline | 128 | 3 | 0.9506 | 88.9% | 0.8873 |
+| Higher resolution | 160 | 6 | 0.9734 (epoch 5) | Not recovered | 0.9320 |
+
+The higher-resolution candidate was selected for testing because it exceeded the baseline on validation macro F1. The test macro F1 gain was 0.0447. The completed console log confirmed this result but did not include test accuracy or per-class metrics. The comparison reuses the same image-level test set and is exploratory, not patient-level or clinical validation. ResNet-50 and ConvNeXt-Tiny were smoke-tested but were not benchmarked on this dataset.
+
+### Reproduce both runs
+
+```bash
+export PYTHONHASHSEED=42 OMP_NUM_THREADS=5 MKL_NUM_THREADS=5 OPENBLAS_NUM_THREADS=1
+python -m src.train --data data/brain-tumor-mri --out runs/kaggle-128 --model efficientnet_b0 --size 128 --epochs 3 --warmup 1 --batch-size 48 --workers 0 --seed 42 --device cpu --class-weighted
+python -m src.train --data data/brain-tumor-mri --out runs/kaggle-160 --model efficientnet_b0 --size 160 --epochs 6 --warmup 1 --patience 3 --batch-size 48 --workers 0 --seed 42 --device cpu --class-weighted
+python -m src.evaluate --data data/brain-tumor-mri --checkpoint runs/kaggle-128/best_model.pt --out runs/kaggle-128/test --batch-size 48 --workers 0 --seed 42 --device cpu --no-grid
+python -m src.evaluate --data data/brain-tumor-mri --checkpoint runs/kaggle-160/best_model.pt --out runs/kaggle-160/test --batch-size 48 --workers 0 --seed 42 --device cpu --no-grid
+```
 
 For a report, record the Kaggle dataset version, split fingerprint, outlier and exclusion policy,
 preprocessing, architecture, seeds, dependency snapshot and hardware. Save `python -m pip freeze`
