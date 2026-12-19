@@ -12,6 +12,7 @@ A PyTorch project that classifies 2D brain MRI images as **glioma, meningioma, p
 |:---|---:|---:|---:|---:|---:|
 | Baseline | 128 × 128 | 3 | 0.9506 | 0.8873 | 88.9% |
 | Higher resolution | 160 × 160 | 6 | 0.9734 | **0.9320** | Not verified |
+| 160 px warm-start continuation | 160 × 160 | 2 saved + 4 resumed | 0.9772 | 0.9252 | 92.59% |
 
 The higher-resolution run gained **4.47 percentage points in test macro F1** across the same 1,579 test images. Epoch 5 was selected by validation macro F1. The experiment changed both image size and training length, so it does not isolate which change drove the gain. The other supported backbones, ResNet-50 and ConvNeXt-Tiny, were smoke-tested but not benchmarked on this dataset.
 
@@ -23,11 +24,24 @@ On the actual Kaggle images, validation accuracy rose from **79.9%** after the f
 
 Download the [recorded epoch metrics](assets/kaggle-160-epochs.csv) or [browse the source dataset](https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset) for example scans. Raw images are not stored here.
 
+### Per-class results for the warm-start run
+
+The continuation loaded the 160-pixel model weights from epoch 2, reset AdamW (initial learning rate 0.000271639 with cosine decay), and fine-tuned through epoch 6. All three audited split fingerprints matched. The epoch-5 checkpoint was selected by validation macro F1 and scored **92.59% accuracy**, **0.9252 macro F1**, and **0.9852 macro ROC-AUC** on the same 1,579 held-out images. This is a separate run, not a reconstruction of the original 0.9320 result.
+
+| Class | Precision | Recall | F1 | Test images |
+|:---|---:|---:|---:|---:|
+| Glioma | 0.9877 | 0.8407 | 0.9083 | 383 |
+| Meningioma | 0.9425 | 0.8687 | 0.9041 | 396 |
+| Pituitary | 0.9588 | 0.9900 | 0.9742 | 400 |
+| No tumor | 0.8421 | 1.0000 | 0.9143 | 400 |
+
+The main error was assigning tumor images to the no-tumor class: 39 glioma and 36 meningioma images. This is one reason the aggregate accuracy should not be read as clinical performance.
+
 ## Data and method
 
 The [Kaggle compilation by Masoud Nickparvar](https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset) draws on [Jun Cheng’s figshare dataset](https://doi.org/10.6084/m9.figshare.1512427), [SARTAJ](https://www.kaggle.com/datasets/sartajbhuvaji/brain-tumor-classification-mri), and [Br35H](https://www.kaggle.com/datasets/ahmedhamada0/brain-tumor-detection). The downloaded archive used for these runs contained 7,200 JPGs. For comparison, the [linked Kaggle version description](https://www.kaggle.com/dsv/2645886) reports 7,023 images.
 
-The audit excluded 322 images for exact-pixel duplication or conflicting labels. After auditing, the splits contained 4,504 training, 795 validation, and 1,579 test images. Validation is stratified within the training pool. Both runs use seed 42, ImageNet initialization, class-weighted loss, AdamW, and one frozen-backbone warmup epoch. Checkpoints are selected using validation macro F1, not the held-out test set.
+The audit excluded 322 images for exact-pixel duplication or conflicting labels. After auditing, the splits contained 4,504 training, 795 validation, and 1,579 test images. Validation is stratified within the training pool. The two from-scratch runs use seed 42, ImageNet initialization, class-weighted loss, AdamW, and one frozen-backbone warmup epoch. Checkpoints are selected using validation macro F1, not the held-out test set.
 
 ![Workflow: audit and split images, fit the model on the training split, select a checkpoint on validation, and evaluate on the held-out test split.](assets/workflow.svg)
 
