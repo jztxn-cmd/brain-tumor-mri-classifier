@@ -54,7 +54,7 @@ def input_form():
         upload = st.file_uploader(
             "Public, non-identifiable PNG or JPEG",
             type=["png", "jpg", "jpeg"],
-            help="Up to 10 MiB. Do not upload identifiable or clinical images.",
+            help="Up to 10 MiB. Use public, de-identified samples only. No private patient scans.",
         )
         sample = st.checkbox(
             "Use the synthetic demo pattern",
