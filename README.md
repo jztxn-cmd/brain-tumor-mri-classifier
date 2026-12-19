@@ -1,28 +1,25 @@
 # Brain Tumor Classification from MRI
 
-A PyTorch project that classifies 2D brain MRI images as **glioma, meningioma, pituitary tumor, or no tumor**. The experiment asks whether larger inputs and a longer fine-tuning schedule improve EfficientNet-B0 on a fixed, audited split.
+This PyTorch benchmark classifies single 2D MRI slices into four dataset labels: **glioma, meningioma, pituitary tumor, or no tumor**.
 
 > **Research and education only.** This project is not a medical device and must not be used for diagnosis. Use public, de-identified sample images only. Do not upload private patient scans or use model outputs to make medical decisions.
 
+## Research question
+
+**With the model and training schedule fixed, does increasing the input from 160 × 160 to 224 × 224 improve four-class classification, and what does it cost in CPU time?** The primary metric is macro F1, which gives each class equal weight when balancing precision and recall.
+
 ## Results
 
-![Test macro F1 increased from 0.8873 to 0.9320 on the same 1,579 images.](assets/benchmark.svg)
+### Matched input-resolution study
 
-| EfficientNet-B0 run | Input | Epochs | Validation macro F1 | Test macro F1 | Test accuracy |
+![Matched comparison: 224 px scored higher on the same 1,579 test images and took about 1.9 times the CPU epoch-stage time.](assets/resolution-pilot.svg)
+
+| Input | Validation macro F1 | Test macro F1 | Test accuracy | Correct test images | Approx. CPU epoch-stage time |
 |:---|---:|---:|---:|---:|---:|
-| Baseline | 128 × 128 | 3 | 0.9506 | 0.8873 | 88.9% |
-| Higher resolution | 160 × 160 | 6 | 0.9734 | **0.9320** | Not verified |
-| 160 px warm-start continuation | 160 × 160 | 2 saved + 4 resumed | 0.9772 | 0.9252 | 92.59% |
+| 160 × 160 | 0.9527 | 0.8954 | 89.68% | 1,416 / 1,579 | 5:12 |
+| 224 × 224 | 0.9719 | **0.9226** | **92.34%** | **1,458 / 1,579** | 9:58 |
 
-The higher-resolution run gained **4.47 percentage points in test macro F1** across the same 1,579 test images. Epoch 5 was selected by validation macro F1. The experiment changed both image size and training length, so it does not isolate which change drove the gain. The other supported backbones, ResNet-50 and ConvNeXt-Tiny, were smoke-tested but not benchmarked on this dataset.
-
-### Matched 160 vs 224 px pilot
-
-![Matched 160 vs 224 px comparison: 224 px scored higher on the same test images, with about twice the CPU training time.](assets/resolution-pilot.svg)
-
-Both models trained for **3 epochs** with seed **42**. Validation picked which checkpoint to keep; the separate test set gave each chosen checkpoint one final score. These were the same **1,579 test images** used in the earlier benchmarks.
-
-At 224 px, validation macro F1 rose from **0.9527 to 0.9719** and test macro F1 from **0.8954 to 0.9226**. That is **42 more correct test predictions**, at about **1.9×** the elapsed epoch-stage time on CPU. The 224 px model led this short matched run; the earlier six-epoch 160 px result (**0.9320**) remains the best test macro F1 recorded here, under a different training schedule. See the [full comparison and reproduction steps](docs/resolution-comparison.md).
+At 224 px, test macro F1 improved by **2.72 percentage points**, with **42 more correct predictions**. The larger input took about **1.9×** as long for the CPU epoch stages. These times exclude the dataset audit, checkpoint-upload gaps, and separate inference benchmarking. The [full comparison](docs/resolution-comparison.md) includes the per-class metrics, confusion matrices, and reproduction commands.
 
 ### From MRI image to model prediction
 
@@ -37,15 +34,17 @@ These are three illustrative test images scored with the fixed **224 px, epoch-3
 
 *Image credit: Masoud Nickparvar, [Brain Tumor MRI Dataset, Kaggle v2](https://www.kaggle.com/dsv/14832123), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Images are displayed from Kaggle, not stored in this repository. Research examples only; not for diagnosis.*
 
-### Learning curves
+### Historical benchmarks: different training schedules
 
-![Recorded training and validation accuracy across six epochs for the 160 pixel Kaggle run.](assets/kaggle-learning-curves.svg)
+| EfficientNet-B0 run | Input | Epochs | Validation macro F1 | Test macro F1 | Test accuracy |
+|:---|---:|---:|---:|---:|---:|
+| Original baseline | 128 × 128 | 3 | 0.9506 | 0.8873 | 88.9% |
+| Original six-epoch run | 160 × 160 | 6 | 0.9734 | **0.9320** | Not verified |
+| Separate warm-start continuation | 160 × 160 | 2 saved + 4 resumed | 0.9772 | 0.9252 | 92.59% |
 
-On the actual Kaggle images, validation accuracy rose from **79.9%** after the frozen warmup to **97.4%** at epoch 5. The higher-resolution model improved held-out macro F1 across the four classes by **4.47 percentage points** over the baseline. Epoch 5 was chosen by validation macro F1, not by inspecting the test scores.
+The original six-epoch 160 px run remains the highest recorded test macro F1. It gained **4.47 percentage points** over the 128 px baseline on the same 1,579 test images, but it changed both resolution and training length. Validation picked epoch 5, where validation accuracy reached **97.4%**, up from **79.9%** after warmup. See the [original benchmark figure](assets/benchmark.svg), [six-epoch learning curves](assets/kaggle-learning-curves.svg), or [recorded epoch metrics](assets/kaggle-160-epochs.csv).
 
-Download the [recorded epoch metrics](assets/kaggle-160-epochs.csv) or [browse the source dataset](https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset) for example scans. Raw images are not stored here.
-
-### Per-class results for the warm-start run
+#### Separate warm-start continuation
 
 The continuation loaded the 160-pixel model weights from epoch 2, reset AdamW (initial learning rate 0.000271639 with cosine decay), and fine-tuned through epoch 6. All three audited split fingerprints matched. The epoch-5 checkpoint was selected by validation macro F1 and scored **92.59% accuracy**, **0.9252 macro F1**, and **0.9852 macro ROC-AUC** on the same 1,579 held-out images. This is a separate run, not a reconstruction of the original 0.9320 result.
 
@@ -58,19 +57,27 @@ The continuation loaded the 160-pixel model weights from epoch 2, reset AdamW (i
 
 The main error was assigning tumor images to the no-tumor class: 39 glioma and 36 meningioma images. This is one reason the aggregate accuracy should not be read as clinical performance.
 
-## Data and method
+## Dataset provenance
 
 The [Kaggle compilation by Masoud Nickparvar](https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset) draws on [Jun Cheng’s figshare dataset](https://doi.org/10.6084/m9.figshare.1512427), [SARTAJ](https://www.kaggle.com/datasets/sartajbhuvaji/brain-tumor-classification-mri), and [Br35H](https://www.kaggle.com/datasets/ahmedhamada0/brain-tumor-detection). The [version used for these runs](https://www.kaggle.com/dsv/14832123) is Kaggle version 2 (data version ID `14832123`) and contains 7,200 files with `.jpg` names. The [older version](https://www.kaggle.com/dsv/2645886) reports 7,023 images.
 
-The audit excluded 322 images for exact-pixel duplication or conflicting labels. After auditing, the splits contained 4,504 training, 795 validation, and 1,579 test images. Validation is stratified within the training pool. The from-scratch runs use seed 42, ImageNet initialization, class-weighted loss, AdamW, and one frozen-backbone warmup epoch. Checkpoints are selected using validation macro F1, not the held-out test set.
+The audit excluded 322 files under its exact-pixel duplication and conflicting-label rules. The retained split was **4,504 training / 795 validation / 1,579 test images**. Validation was stratified within the training pool. The evaluator checks the saved test fingerprint before scoring; the [experiment report](docs/resolution-comparison.md) records that fingerprint and the original image-size audit.
 
-![Workflow: audit and split images, fit the model on the training split, select a checkpoint on validation, and evaluate on the held-out test split.](assets/workflow.svg)
+## Method
 
-[Mermaid source](assets/workflow.mmd)
+1. **Preprocess.** Convert each slice to RGB, fit its longest edge to the target size, pad it to a square without stretching, and normalize it. Apply affine augmentation only during training.
+2. **Train.** Keep EfficientNet-B0, ImageNet initialization, class-weighted loss, AdamW, seed **42**, and batch size **32** fixed for the matched study. Train for **3 epochs** on CPU: one warmup with the backbone frozen, then two fine-tuning epochs.
+3. **Select, then score.** Select the checkpoint by validation macro F1, not by the test score. Both sizes selected **epoch 3**. Evaluate each selected checkpoint once on the same 1,579 test images.
 
-Images are converted to RGB, resized without stretching, padded, and normalized. Affine augmentation is applied only during training. The test fingerprint is checked at evaluation to catch changes to the audited holdout.
+See the [workflow diagram](assets/workflow.svg) or [Mermaid source](assets/workflow.mmd). ResNet-50 and ConvNeXt-Tiny were smoke-tested but were not benchmarked on this dataset.
+
+## Limitations
+
+This is an **image-level, single-seed** comparison on a test set used in earlier experiments, not independent confirmation. Exact deduplication does not establish a patient-disjoint split: slices may be related, recompressed, or come from the same patient. Acquisition differences and the source of the no-tumor class can affect scores. The project does not establish external or clinical performance. Model scores are not calibrated, and Grad-CAM is not tumor localization.
 
 ## Reproduce the benchmark
+
+For the primary comparison, follow the [matched 160/224 px commands](docs/resolution-comparison.md#reproduce). The six-epoch commands below are historical and do not reproduce the matched study.
 
 The example uses Python 3.12 and CPU wheels on Linux. For Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell; for macOS or CUDA use the [matching PyTorch wheels](https://pytorch.org/get-started/previous-versions/#v291).
 
@@ -81,10 +88,10 @@ python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://downl
 python -m pip install -e '.[app,dev,data]'
 ```
 
-Authenticate the [Kaggle CLI](https://github.com/Kaggle/kaggle-cli#authentication), then download the data locally. Each of `Training/` and `Testing/` should contain `glioma/`, `meningioma/`, `pituitary/`, and `notumor/`.
+Authenticate the [Kaggle CLI](https://github.com/Kaggle/kaggle-cli#authentication), then download the pinned version locally. Each of `Training/` and `Testing/` should contain `glioma/`, `meningioma/`, `pituitary/`, and `notumor/`.
 
 ```bash
-kaggle datasets download -d masoudnickparvar/brain-tumor-mri-dataset -p data/brain-tumor-mri --unzip
+kaggle datasets download -d masoudnickparvar/brain-tumor-mri-dataset/2 -p data/brain-tumor-mri --unzip
 
 export PYTHONHASHSEED=42 OMP_NUM_THREADS=5 MKL_NUM_THREADS=5 OPENBLAS_NUM_THREADS=1
 python -m src.train --data data/brain-tumor-mri --out runs/kaggle-160 \
@@ -110,8 +117,11 @@ python -m pytest -q
 
 [`src/`](src/) contains training, evaluation, prediction and Grad-CAM. [`tests/`](tests/) exercises the pipeline on synthetic images. [GitHub Actions](../../actions) runs offline CPU checks on Python 3.11 and 3.12. For inference without the demo, run `python -m src.predict --help` or `python -m src.gradcam --help`.
 
-## Limitations and licensing
+## References and license
 
-This is an image-level benchmark, not an external or patient-level evaluation. Exact deduplication cannot rule out overlapping patients, nearby slices, or recompressed images. Acquisition differences and the source of the no-tumor class may also influence scores. Model scores are not calibrated, and Grad-CAM is not tumor localization.
+1. Nickparvar, M. [Brain Tumor MRI Dataset, Kaggle version 2](https://www.kaggle.com/dsv/14832123). The exact dataset release used in this benchmark.
+2. Cheng, J., et al. (2015). [Enhanced Performance of Brain Tumor Classification via Tumor Region Augmentation and Partition](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0140381). *PLOS ONE*, 10(10), e0140381. Describes one upstream collection, not the combined Kaggle benchmark.
+3. Tan, M., & Le, Q. V. (2019). [EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks](https://proceedings.mlr.press/v97/tan19a.html). *ICML*. The model family used here.
+4. Loshchilov, I., & Hutter, F. (2019). [Decoupled Weight Decay Regularization](https://arxiv.org/abs/1711.05101). *ICLR*. The AdamW optimizer.
 
 Code is [MIT](LICENSE). The Kaggle compilation is listed as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); review the upstream terms before redistributing any data. This repository does not include scans, credentials, or model weights.
