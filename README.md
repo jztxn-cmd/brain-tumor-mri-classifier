@@ -24,6 +24,19 @@ Both models trained for **3 epochs** with seed **42**. Validation picked which c
 
 At 224 px, validation macro F1 rose from **0.9527 to 0.9719** and test macro F1 from **0.8954 to 0.9226**. That is **42 more correct test predictions**, at about **1.9×** the elapsed epoch-stage time on CPU. The 224 px model led this short matched run; the earlier six-epoch 160 px result (**0.9320**) remains the best test macro F1 recorded here, under a different training schedule. See the [full comparison and reproduction steps](docs/resolution-comparison.md).
 
+### From MRI image to model prediction
+
+Each input is one 2D MRI slice with one dataset label, not a full scan or a tumor outline. We resize and pad the image without stretching it. The model scores four classes and reports the highest-scoring label: glioma, meningioma, pituitary tumor, or no tumor.
+
+| Glioma: correct | Glioma: missed | No tumor: correct |
+|:---:|:---:|:---:|
+| <img src="https://api.kaggle.com/v1/datasets/download/masoudnickparvar/brain-tumor-mri-dataset?datasetVersionNumber=2&amp;fileName=Testing%2Fglioma%2FTe-gl_1.jpg&amp;raw=true" width="180" alt="Held-out MRI slice with a glioma label"> | <img src="https://api.kaggle.com/v1/datasets/download/masoudnickparvar/brain-tumor-mri-dataset?datasetVersionNumber=2&amp;fileName=Testing%2Fglioma%2FTe-gl_102.jpg&amp;raw=true" width="180" alt="Held-out MRI slice labeled glioma that the model missed"> | <img src="https://api.kaggle.com/v1/datasets/download/masoudnickparvar/brain-tumor-mri-dataset?datasetVersionNumber=2&amp;fileName=Testing%2Fnotumor%2FTe-no_100.jpg&amp;raw=true" width="180" alt="Held-out MRI slice with a no-tumor label"> |
+| **Dataset:** glioma<br>**Model:** glioma | **Dataset:** glioma<br>**Model:** no tumor | **Dataset:** no tumor<br>**Model:** no tumor |
+
+These are three illustrative test images scored with the fixed **224 px, epoch-3 checkpoint**. They were chosen to show both correct and incorrect predictions, not to estimate performance. Across all **1,579** images, the model scored **92.34% accuracy** and **0.9226 macro F1**. See the [full comparison](docs/resolution-comparison.md) for all four classes and the confusion matrices.
+
+*Image credit: Masoud Nickparvar, [Brain Tumor MRI Dataset, Kaggle v2](https://www.kaggle.com/dsv/14832123), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Images are displayed from Kaggle, not stored in this repository. Research examples only; not for diagnosis.*
+
 ### Learning curves
 
 ![Recorded training and validation accuracy across six epochs for the 160 pixel Kaggle run.](assets/kaggle-learning-curves.svg)
