@@ -15,6 +15,14 @@ A PyTorch project that classifies 2D brain MRI images as **glioma, meningioma, p
 
 The higher-resolution run gained **4.47 percentage points in test macro F1** across the same 1,579 test images. Epoch 5 was selected by validation macro F1. The experiment changed both image size and training length, so it does not isolate which change drove the gain. The other supported backbones, ResNet-50 and ConvNeXt-Tiny, were smoke-tested but not benchmarked on this dataset.
 
+### Learning curves
+
+![Recorded training and validation accuracy across six epochs for the 160 pixel Kaggle run.](assets/kaggle-learning-curves.svg)
+
+On the actual Kaggle images, validation accuracy rose from **79.9%** after the frozen warmup to **97.4%** at epoch 5. The higher-resolution model improved held-out macro F1 across the four classes by **4.47 percentage points** over the baseline. Epoch 5 was chosen by validation macro F1, not by inspecting the test scores.
+
+Download the [recorded epoch metrics](assets/kaggle-160-epochs.csv) or [browse the source dataset](https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset) for example scans. Raw images are not stored here.
+
 ## Data and method
 
 The [Kaggle compilation by Masoud Nickparvar](https://www.kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset) draws on [Jun Cheng’s figshare dataset](https://doi.org/10.6084/m9.figshare.1512427), [SARTAJ](https://www.kaggle.com/datasets/sartajbhuvaji/brain-tumor-classification-mri), and [Br35H](https://www.kaggle.com/datasets/ahmedhamada0/brain-tumor-detection). The downloaded archive used for these runs contained 7,200 JPGs. For comparison, the [linked Kaggle version description](https://www.kaggle.com/dsv/2645886) reports 7,023 images.
