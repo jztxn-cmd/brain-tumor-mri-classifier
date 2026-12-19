@@ -15,8 +15,8 @@ MODELS = ("efficientnet_b0", "resnet50", "convnext_tiny")
 DEVICES = ("auto", "cpu", "cuda", "mps")
 DISCLAIMER = (
     "Educational and research demonstration only. Not a medical device or for clinical use. "
-    "Do not use it to diagnose or rule out a tumor or to guide care. Do not upload patient images "
-    "or identifiable medical information."
+    "Do not use model outputs to make medical decisions. Use public, de-identified sample images "
+    "only. Do not upload private patient scans or identifiable medical information."
 )
 
 
