@@ -6,6 +6,8 @@ A PyTorch project that classifies 2D brain MRI images as **glioma, meningioma, p
 
 ## Results
 
+![Test macro F1 increased from 0.8873 to 0.9320 on the same 1,579 images.](assets/benchmark.svg)
+
 | EfficientNet-B0 run | Input | Epochs | Validation macro F1 | Test macro F1 | Test accuracy |
 |:---|---:|---:|---:|---:|---:|
 | Baseline | 128 × 128 | 3 | 0.9506 | 0.8873 | 88.9% |
@@ -19,13 +21,9 @@ The [Kaggle compilation by Masoud Nickparvar](https://www.kaggle.com/datasets/ma
 
 The audit excluded 322 images for exact-pixel duplication or conflicting labels. After auditing, the splits contained 4,504 training, 795 validation, and 1,579 test images. Validation is stratified within the training pool. Both runs use seed 42, ImageNet initialization, class-weighted loss, AdamW, and one frozen-backbone warmup epoch. Checkpoints are selected using validation macro F1, not the held-out test set.
 
-```mermaid
-flowchart LR
-    A[MRI raster images] --> B[Audit and split]
-    B --> C[Fit and fine-tune EfficientNet-B0]
-    C --> D[Select on validation macro F1]
-    D --> E[Evaluate on held-out test images]
-```
+![Workflow: audit and split images, fit the model on the training split, select a checkpoint on validation, and evaluate on the held-out test split.](assets/workflow.svg)
+
+[Mermaid source](assets/workflow.mmd)
 
 Images are converted to RGB, resized without stretching, padded, and normalized. Affine augmentation is applied only during training. The test fingerprint is checked at evaluation to catch changes to the audited holdout.
 
