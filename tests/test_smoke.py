@@ -1,6 +1,10 @@
 """Offline tests with synthetic pixels and locally constructed random weights."""
 
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -235,3 +239,88 @@ def test_streamlit_demo(trained, monkeypatch):
     assert at.subheader[0].value == "Confidence chart (uncalibrated)"
     assert len(at.get("progress")) == 4
     assert any("Grad-CAM shows" in item.value for item in at.caption)
+
+
+def test_exact_epoch_resume(dataset, tmp_path):
+    full, split = tmp_path / "full", tmp_path / "split"
+    sha = "last_training.pt"
+    base = [
+        sys.executable,
+        "-m",
+        "src.train_resumable",
+        "--data",
+        str(dataset),
+        "--device",
+        "cpu",
+        "--no-pretrained",
+        "--class-weighted",
+        "--batch-size",
+        "4",
+        "--warmup",
+        "1",
+        "--epochs",
+        "4",
+        "--size",
+        "64",
+    ]
+    env = {
+        **os.environ,
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+    }
+
+    def run(out, *args, expected=0):
+        proc = subprocess.run(
+            [*base, "--out", str(out), *args], env=env, capture_output=True, text=True, timeout=60
+        )
+        assert proc.returncode == expected, proc.stdout + proc.stderr
+        return proc
+
+    run(full)
+    run(split, "--stop-after-epoch", "1")
+    assert not (split / "best_model.pt").exists()
+    run(split, "--resume", "--stop-after-epoch", "2")
+    paused = torch.load(split / sha, map_location="cpu", weights_only=True)
+    assert paused["epoch"] == 2 and paused["optimizer"]["state"]
+    assert paused["history"][-1]["phase"] == "fine_tune"
+    msg = run(split, "--resume", "--size", "96", expected=2).stderr
+    assert "configuration mismatch: size" in msg
+    # Simulate lease loss after promoting the primary snapshot but before writing these files.
+    (split / "best_model.pt").unlink()
+    (split / "history.json").write_text("partial")
+    run(split, "--resume")
+
+    def snapshot(out, name):
+        return torch.load(out / name, map_location="cpu", weights_only=True)
+
+    def assert_identical(left, right):
+        assert type(left) is type(right)
+        if isinstance(left, dict):
+            assert left.keys() == right.keys()
+            for key, value in left.items():
+                assert_identical(value, right[key])
+        elif isinstance(left, (tuple, list)):
+            assert len(left) == len(right)
+            for x, y in zip(left, right, strict=True):
+                assert_identical(x, y)
+        elif isinstance(left, torch.Tensor):
+            torch.testing.assert_close(left, right, rtol=0, atol=0)
+        else:
+            assert left == right
+
+    uninterrupted, resumed = snapshot(full, sha), snapshot(split, sha)
+    assert resumed["history"][-1]["epoch"] == 4
+    assert_identical(uninterrupted, resumed)
+    assert_identical(snapshot(full, "best_model.pt"), snapshot(split, "best_model.pt"))
+    for name in ("history.json", "history.csv", "metrics.json"):
+        assert (full / name).read_bytes() == (split / name).read_bytes()
+
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    shutil.copyfile(full / "best_model.pt", legacy / sha)
+    msg = run(legacy, "--resume", expected=2).stderr
+    assert "inference-only weights cannot be resumed" in msg
+
+    Image.new("L", (47, 33), color=32).save(dataset / "Testing/glioma/drift.png")
+    assert "fingerprints mismatch" in run(split, "--resume", expected=2).stderr
