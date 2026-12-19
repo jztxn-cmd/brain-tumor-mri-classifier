@@ -15,7 +15,17 @@ from torch import nn
 
 from src.config import CLASSES, get_device, seed_all, train_args, write_json
 from src.data import audit, class_counts, loader
-from src.model import build_model, configure_stage, head, save_checkpoint
+from src.model import build_model, checkpoint_payload, configure_stage, head, save_checkpoint
+from src.training_state import (
+    STATE_KIND,
+    STATE_NAME,
+    STATE_SCHEMA,
+    atomic_save,
+    load_training_state,
+    restore_rng,
+    rng_state,
+    state_signature,
+)
 
 
 def git_revision():
@@ -83,15 +93,34 @@ def run_epoch(
     }
 
 
-def train(c):
+def write_history(out, history):
+    write_json(out / "history.json", history)
+    with (out / "history.csv").open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(history[0]))
+        writer.writeheader()
+        writer.writerows(history)
+
+
+def train(c, *, checkpoint_epochs=False, resume=False, stop_after_epoch=None):
     seed_all(c.seed, c.deterministic)
     device = get_device(c.device)
     use_amp = c.amp and device.type == "cuda"
-    splits, report = audit(c.data, c.val_fraction, c.seed)
-    if c.out.exists() and (not c.out.is_dir() or any(c.out.iterdir())):
+    if (resume or stop_after_epoch is not None) and not checkpoint_epochs:
+        raise ValueError("Resume and pausing require the resumable training entry point")
+    if checkpoint_epochs and (device.type != "cpu" or c.workers != 0 or not c.deterministic):
+        raise ValueError("Exact resume requires CPU, --workers 0, and deterministic training")
+    if stop_after_epoch is not None and not 1 <= stop_after_epoch <= c.epochs:
+        raise ValueError("--stop-after-epoch must be between 1 and --epochs")
+    if not resume and c.out.exists() and (not c.out.is_dir() or any(c.out.iterdir())):
         raise ValueError(f"Output directory is not empty: {c.out}. Use a new --out path.")
-    c.out.mkdir(parents=True, exist_ok=True)
+    splits, report = audit(c.data, c.val_fraction, c.seed)
     env = runtime_metadata(device)
+    signature = state_signature(c, env, report["fingerprints"]) if checkpoint_epochs else None
+    state = load_training_state(c.out / STATE_NAME, signature) if resume else None
+    completed = state["epoch"] if state else 0
+    if stop_after_epoch is not None and stop_after_epoch < completed:
+        raise ValueError(f"--stop-after-epoch cannot precede saved epoch {completed}")
+    c.out.mkdir(parents=True, exist_ok=True)
     write_json(
         c.out / "args.json",
         {
@@ -107,7 +136,7 @@ def train(c):
         c.data, splits["train"], c.size, c.batch_size, c.workers, device, c.seed, train=True
     )
     val_loader = loader(c.data, splits["val"], c.size, c.batch_size, c.workers, device, c.seed)
-    model = build_model(c.model, c.pretrained).to(device)
+    model = build_model(c.model, c.pretrained and not resume).to(device)
     weights = None
     if c.class_weighted:
         counts = torch.tensor(list(class_counts(splits["train"]).values()), device=device)
@@ -115,10 +144,19 @@ def train(c):
     criterion = nn.CrossEntropyLoss(weight=weights, label_smoothing=c.label_smoothing)
     # Start a separate optimizer/schedule for each phase. Warmup validation is
     # logged but does not compete with fine-tuning checkpoints or consume patience.
-    history, best, best_epoch, stale = [], -1.0, 0, 0
+    history, best, best_epoch, stale, best_model = [], -1.0, 0, 0, None
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    if state:
+        model.load_state_dict(state["model"], strict=True)
+        history, best, best_epoch = state["history"], state["best"], state["best_epoch"]
+        stale, best_model = state["stale"], state["best_model"]
+        restore_rng(state["rng"], train_loader, val_loader)
+        # The snapshot is authoritative even if a killed process did not finish these outputs.
+        write_history(c.out, history)
+        if best_model is not None:
+            atomic_save(c.out / "best_model.pt", best_model)
     for frozen, first, last in ((True, 1, c.warmup), (False, c.warmup + 1, c.epochs)):
-        if last < first:
+        if last < first or last <= completed or stale >= c.patience:
             continue
         configure_stage(model, c.model, frozen)
         optimizer = torch.optim.AdamW(
@@ -131,7 +169,12 @@ def train(c):
             T_max=max(1, last - first + 1),
             eta_min=c.lr * 0.01,
         )
-        for epoch in range(first, last + 1):
+        if first <= completed < last:
+            optimizer.load_state_dict(state["optimizer"])
+            scheduler.load_state_dict(state["scheduler"])
+        for epoch in range(max(first, completed + 1), last + 1):
+            if stop_after_epoch is not None and epoch > stop_after_epoch:
+                break
             model.train(not frozen)
             if frozen:
                 head(model, c.model).train()
@@ -148,16 +191,15 @@ def train(c):
                 **{f"val_{k}": v for k, v in va.items()},
             }
             history.append(row)
-            write_json(c.out / "history.json", history)
-            with (c.out / "history.csv").open("w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=list(row))
-                writer.writeheader()
-                writer.writerows(history)
-            print(json.dumps(row), flush=True)
             scheduler.step()
-            if not frozen:
-                if va["macro_f1"] > best:
-                    best, best_epoch, stale = va["macro_f1"], epoch, 0
+            improved = not frozen and va["macro_f1"] > best
+            if improved:
+                best, best_epoch, stale = va["macro_f1"], epoch, 0
+                if checkpoint_epochs:
+                    best_model = checkpoint_payload(
+                        model, c.model, c.size, epoch, best, report["fingerprints"]
+                    )
+                else:
                     save_checkpoint(
                         c.out / "best_model.pt",
                         model,
@@ -167,10 +209,33 @@ def train(c):
                         best,
                         report["fingerprints"],
                     )
-                else:
-                    stale += 1
-                if stale >= c.patience:
-                    break
+            elif not frozen:
+                stale += 1
+            if checkpoint_epochs:
+                atomic_save(
+                    c.out / STATE_NAME,
+                    {
+                        "kind": STATE_KIND,
+                        "schema": STATE_SCHEMA,
+                        "signature": signature,
+                        "epoch": epoch,
+                        "history": history,
+                        "best": best,
+                        "best_epoch": best_epoch,
+                        "stale": stale,
+                        "best_model": best_model,
+                        "model": model.state_dict(),
+                        "optimizer": optimizer.state_dict(),
+                        "scheduler": scheduler.state_dict(),
+                        "rng": rng_state(train_loader, val_loader),
+                    },
+                )
+                if improved:
+                    atomic_save(c.out / "best_model.pt", best_model)
+            write_history(c.out, history)
+            print(json.dumps(row), flush=True)
+            if stale >= c.patience:
+                break
     write_json(
         c.out / "metrics.json",
         {

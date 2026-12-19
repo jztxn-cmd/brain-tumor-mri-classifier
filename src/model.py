@@ -45,22 +45,25 @@ def configure_stage(model, name, frozen):
     head(model, name).requires_grad_(True)
 
 
+def checkpoint_payload(model, name, size, epoch, macro_f1, fingerprints):
+    return {
+        "schema": CHECKPOINT_SCHEMA,
+        "architecture": name,
+        "classes": list(CLASSES),
+        "size": size,
+        "preprocess": PREPROCESS_ID,
+        "epoch": epoch,
+        "val_macro_f1": macro_f1,
+        "fingerprints": fingerprints,
+        "state_dict": {
+            k: v.detach().to(device="cpu", copy=True) for k, v in model.state_dict().items()
+        },
+    }
+
+
 def save_checkpoint(path, model, name, size, epoch, macro_f1, fingerprints):
     tmp = path.with_suffix(".tmp")
-    torch.save(
-        {
-            "schema": CHECKPOINT_SCHEMA,
-            "architecture": name,
-            "classes": list(CLASSES),
-            "size": size,
-            "preprocess": PREPROCESS_ID,
-            "epoch": epoch,
-            "val_macro_f1": macro_f1,
-            "fingerprints": fingerprints,
-            "state_dict": {k: v.detach().cpu() for k, v in model.state_dict().items()},
-        },
-        tmp,
-    )
+    torch.save(checkpoint_payload(model, name, size, epoch, macro_f1, fingerprints), tmp)
     tmp.replace(path)
 
 
