@@ -1,0 +1,6 @@
+flowchart LR
+    A[MRI raster images] --> B[Audit and split]
+    B --> C[Fit EfficientNet-B0 on 4504 training images]
+    C --> D[Select checkpoint using 795 validation images]
+    D --> E[Evaluate selected checkpoint]
+    B -. 1579 held-out images .-> E

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" role="img" aria-labelledby="title description">
+  <title id="title">MRI classification workflow</title>
+  <desc id="description">An exact-pixel audit precedes splitting. The training split fits the model and validation selects the checkpoint. The separate test split is used only for evaluation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M1 1L6 4L1 7" fill="none" stroke="#146b68" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="998" height="298" rx="20" fill="#ffffff" stroke="#cbd5df"/>
+  <g font-family="system-ui,Segoe UI,sans-serif">
+    <text x="35" y="48" fill="#11253a" font-size="24" font-weight="700">Experiment workflow</text>
+    <text x="35" y="75" fill="#48596b" font-size="15">One audited split, two training configurations</text>
+    <g fill="#f3f8fa" stroke="#c5d6dd">
+      <rect x="35" y="113" width="190" height="87" rx="12"/><rect x="274" y="113" width="190" height="87" rx="12"/>
+      <rect x="513" y="113" width="190" height="87" rx="12"/><rect x="752" y="113" width="213" height="87" rx="12" fill="#e7f5f2" stroke="#a9cfc5"/>
+    </g>
+    <g fill="#11253a" font-size="17" font-weight="650">
+      <text x="54" y="146">Audit the images</text><text x="293" y="146">Fit EfficientNet-B0</text>
+      <text x="532" y="146">Select checkpoint</text><text x="771" y="146">Evaluate once</text>
+    </g>
+    <g fill="#48596b" font-size="14">
+      <text x="54" y="175">Filter exact duplicates</text><text x="293" y="175">4,504 training images</text>
+      <text x="532" y="175">795 validation images</text><text x="771" y="175">1,579 held-out images</text>
+      <text x="39" y="257">The test split is held out from fitting and checkpoint selection.</text>
+    </g>
+    <g fill="none" stroke="#146b68" stroke-width="2.2" marker-end="url(#arrow)">
+      <path d="M233 156H264"/><path d="M472 156H503"/><path d="M711 156H742"/>
+      <path d="M130 207V224H858V208" stroke-dasharray="4 5"/>
+    </g>
+  </g>
+</svg>

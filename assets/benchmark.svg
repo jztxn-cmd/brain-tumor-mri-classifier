@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="280" viewBox="0 0 1000 280" role="img" aria-labelledby="title description">
+  <title id="title">Held-out test macro F1</title>
+  <desc id="description">EfficientNet-B0 baseline macro F1 was 0.8873. The 160 by 160 run scored 0.9320 on the same 1,579 held-out images. The horizontal scale spans 0 to 1.</desc>
+  <rect x="1" y="1" width="998" height="278" rx="20" fill="#ffffff" stroke="#cbd5df"/>
+  <g font-family="system-ui,Segoe UI,sans-serif">
+    <text x="35" y="47" fill="#11253a" font-size="24" font-weight="700">Held-out macro F1</text>
+    <text x="35" y="74" fill="#48596b" font-size="15">EfficientNet-B0 · same 1,579 test images</text>
+    <rect x="780" y="30" width="185" height="44" rx="10" fill="#e7f5f2"/>
+    <text x="872" y="57" fill="#146b68" text-anchor="middle" font-size="17" font-weight="700">+4.47 points</text>
+    <g font-size="16" fill="#11253a" text-anchor="end">
+      <text x="207" y="134">128 px · 3 epochs</text><text x="207" y="196">160 px · 6 epochs</text>
+    </g>
+    <g fill="#ebf0f3"><rect x="233" y="111" width="650" height="33" rx="8"/><rect x="233" y="173" width="650" height="33" rx="8"/></g>
+    <rect x="233" y="111" width="576.745" height="33" rx="8" fill="#55718b"/>
+    <rect x="233" y="173" width="605.8" height="33" rx="8" fill="#146b68"/>
+    <g fill="#11253a" text-anchor="start" font-size="18" font-weight="700"><text x="899" y="134">0.8873</text><text x="899" y="196">0.9320</text></g>
+    <g fill="#48596b" text-anchor="middle" font-size="13"><text x="233" y="237">0</text><text x="395.5" y="237">0.25</text><text x="558" y="237">0.50</text><text x="720.5" y="237">0.75</text><text x="883" y="237">1.00</text></g>
+  </g>
+</svg>
