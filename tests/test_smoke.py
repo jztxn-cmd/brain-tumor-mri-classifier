@@ -224,9 +224,14 @@ def test_streamlit_demo(trained, monkeypatch):
     at.run()
     assert not at.exception
     assert "Not a medical device" in at.warning[0].value
+    assert not at.get("progress")
+    at.button[0].click().run()
+    assert "Upload a public image" in at.info[0].value
     at.checkbox[0].check()
     at.checkbox[1].check()
-    at.run()
+    at.button[0].click().run()
     assert not at.exception and not at.error
     assert any("not an MRI" in w.value for w in at.warning)
     assert at.subheader[0].value == "Confidence chart (uncalibrated)"
+    assert len(at.get("progress")) == 4
+    assert any("Grad-CAM shows" in item.value for item in at.caption)
