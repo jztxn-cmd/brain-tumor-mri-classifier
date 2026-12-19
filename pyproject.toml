@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=75,<82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brain-tumor-mri-classifier"
+version = "0.1.0"
+description = "Non-clinical four-class MRI image benchmark"
+requires-python = ">=3.11,<3.14"
+license = "MIT"
+readme = "README.md"
+dependencies = [
+  "torch==2.9.1", "torchvision==0.24.1",
+  "numpy>=1.26,<3", "Pillow>=11.3,<14",
+  "scikit-learn>=1.6,<1.9", "matplotlib>=3.9,<4",
+]
+
+[project.optional-dependencies]
+app = ["streamlit>=1.49,<2"]
+dev = ["pytest>=8.4,<10", "ruff>=0.13,<1"]
+data = ["kaggle>=1.7,<3"]
+
+[tool.setuptools]
+packages = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
