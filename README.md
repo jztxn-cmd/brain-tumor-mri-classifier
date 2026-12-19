@@ -2,7 +2,7 @@
 
 A PyTorch project that classifies 2D brain MRI images as **glioma, meningioma, pituitary tumor, or no tumor**. The experiment asks whether larger inputs and a longer fine-tuning schedule improve EfficientNet-B0 on a fixed, audited split.
 
-> **Research and education only.** This project is not a medical device and must not be used for diagnosis. Do not upload identifiable or clinical images to the demo.
+> **Research and education only.** This project is not a medical device and must not be used for diagnosis. Use public, de-identified sample images only. Do not upload private patient scans or use model outputs to make medical decisions.
 
 ## Results
 
